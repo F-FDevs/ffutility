@@ -77,30 +77,35 @@ $form.Controls.Add($btn)
 $min = New-Object System.Windows.Forms.Button
 $min.Text = "—"
 $min.Size = New-Object System.Drawing.Size(30, 30)
-$min.Location = New-Object System.Drawing.Point(630, 10)
+$min.Location = New-Object System.Drawing.Point(625, 12)
 $min.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $min.ForeColor = [System.Drawing.Color]::LightGray
 $min.FlatStyle = "Flat"
 $min.FlatAppearance.BorderSize = 0
 $min.Add_Click({ $form.WindowState = [System.Windows.Forms.FormWindowState]::Minimized })
 $form.Controls.Add($min)
+$min.BringToFront()
 
 $close = New-Object System.Windows.Forms.Button
 $close.Text = "✕"
 $close.Size = New-Object System.Drawing.Size(30, 30)
-$close.Location = New-Object System.Drawing.Point(660, 10)
+$close.Location = New-Object System.Drawing.Point(660, 12)
 $close.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $close.ForeColor = [System.Drawing.Color]::LightGray
 $close.FlatStyle = "Flat"
 $close.FlatAppearance.BorderSize = 0
 $close.Add_Click({ $form.Close() })
 $form.Controls.Add($close)
+$close.BringToFront()
 
 $drag = {
-    if ($_.Button -eq [System.Windows.Forms.MouseButtons]::Left) {
-        [Win32]::DragWindow($form.Handle)
+    param($sender, $e)
+    if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) {
+        [Win32]::ReleaseCapture()
+        [Win32]::SendMessage($form.Handle, 0xA1, 0x2, 0)
     }
 }
+
 $form.Add_MouseDown($drag)
 $title.Add_MouseDown($drag)
 $status.Add_MouseDown($drag)
