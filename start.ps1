@@ -45,13 +45,20 @@ function New-RoundIcon {
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    $rect = New-Object System.Drawing.Rectangle(2, 2, $Size - 4, $Size - 4)
+    $pad = 2
+    $w = $Size - 4
+    $h = $Size - 4
+    $rect = [System.Drawing.Rectangle]::new($pad, $pad, $w, $h)
+
     if ($Type -eq "Dark") {
-        $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, [System.Drawing.Color]::FromArgb(30, 30, 38), [System.Drawing.Color]::FromArgb(55, 55, 70), 45)
+        $c1 = [System.Drawing.Color]::FromArgb(30, 30, 38)
+        $c2 = [System.Drawing.Color]::FromArgb(55, 55, 70)
     } else {
-        $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, [System.Drawing.Color]::FromArgb(250, 200, 60), [System.Drawing.Color]::FromArgb(255, 140, 40), 45)
+        $c1 = [System.Drawing.Color]::FromArgb(250, 200, 60)
+        $c2 = [System.Drawing.Color]::FromArgb(255, 140, 40)
     }
-    $g.FillEllipse($bgBrush, $rect)
+    $bgBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new($rect, $c1, $c2, [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal)
+    $g.FillEllipse($bgBrush, $rect.X, $rect.Y, $rect.Width, $rect.Height)
 
     if ($Type -eq "Dark") {
         $moonBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(235, 235, 255))
@@ -307,7 +314,9 @@ $form.Add_Shown({
     [Win32_FF]::SetRoundedCorners($form.Handle)
     $path = New-Object System.Drawing.Drawing2D.GraphicsPath
     $radius = 20
-    $rect = New-Object System.Drawing.Rectangle(0, 0, $form.Width - 1, $form.Height - 1)
+    $rw = $form.Width - 1
+    $rh = $form.Height - 1
+    $rect = [System.Drawing.Rectangle]::new(0, 0, $rw, $rh)
     $path.AddArc($rect.X, $rect.Y, $radius, $radius, 180, 90)
     $path.AddArc($rect.Right - $radius, $rect.Y, $radius, $radius, 270, 90)
     $path.AddArc($rect.Right - $radius, $rect.Bottom - $radius, $radius, $radius, 0, 90)
