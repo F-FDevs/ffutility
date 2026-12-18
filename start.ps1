@@ -54,23 +54,22 @@ function New-AppIcon {
 }
 
 function Get-SysInfo {
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $os = Get-CimInstance Win32_OperatingSystem -Property Caption, Version, BuildNumber, LastBootUpTime
     $cs = Get-CimInstance Win32_ComputerSystem -Property Name, UserName
     $cpu = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors | Select-Object -First 1
     $gpu = Get-CimInstance Win32_VideoController -Property Name | Select-Object -First 1
     $bb = Get-CimInstance Win32_BaseBoard -Property Manufacturer, Product | Select-Object -First 1
-    $bios = Get-CimInstance Win32_BIOS -Property SMBIOSBIOSVersion | Select-Object -First 1
 
     $up = (Get-Date) - $os.LastBootUpTime
     $uptime = "{0}d {1}h {2}m" -f $up.Days, $up.Hours, $up.Minutes
     $ver = "{0}, build {1}" -f $os.Version, $os.BuildNumber
-    $cpuText = "{0} ({1}C/{2}T)" -f $cpu.Name.Trim(), $cpu.NumberOfCores, $cpu.NumberOfLogicalProcessors
+    $cpuName = ($cpu.Name -replace '\s+', ' ').Trim()
+    $cpuText = "{0} ({1}C/{2}T)" -f $cpuName, $cpu.NumberOfCores, $cpu.NumberOfLogicalProcessors
     $boardText = "{0} {1}" -f $bb.Manufacturer, $bb.Product
 
     $tpm = Get-CimInstance -Namespace "root\cimv2\security\microsofttpm" -ClassName Win32_Tpm -ErrorAction SilentlyContinue
     $tpmText = if ($tpm) { "TPM " + $tpm.SpecVersion } else { "No TPM" }
-
-    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $secText = "Legacy BIOS, $tpmText"
 
     try {
@@ -80,17 +79,32 @@ function Get-SysInfo {
         $act = "Unknown"
     }
 
+    $sw.Stop()
+
     [PSCustomObject]@{
-        OS       = $os.Caption
-        Version  = $ver
-        CPU      = $cpuText
-        GPU      = $gpu.Name
-        Board    = $boardText
-        Computer = "$($cs.Name)\$($cs.UserName.Split('\')[-1])"
-        Uptime   = $uptime
-        Security = $secText
+        OS         = $os.Caption
+        Version    = $ver
+        CPU        = $cpuText
+        GPU        = $gpu.Name
+        Board      = $boardText
+        Computer   = "$($cs.Name)\$($cs.UserName.Split('\')[-1])"
+        Uptime     = $uptime
+        Security   = $secText
         Activation = $act
+        Elapsed    = [Math]::Round($sw.Elapsed.TotalSeconds, 1)
     }
+}
+
+function New-RoundedPath {
+    param([System.Drawing.Rectangle]$Rect, [int]$Radius)
+    $path = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $d = $Radius * 2
+    $path.AddArc($Rect.X, $Rect.Y, $d, $d, 180, 90)
+    $path.AddArc($Rect.Right - $d, $Rect.Y, $d, $d, 270, 90)
+    $path.AddArc($Rect.Right - $d, $Rect.Bottom - $d, $d, $d, 0, 90)
+    $path.AddArc($Rect.X, $Rect.Bottom - $d, $d, $d, 90, 90)
+    $path.CloseFigure()
+    return $path
 }
 
 $script:AnimTimer = $null
@@ -125,17 +139,11 @@ function Start-WindowFade {
 }
 
 function Set-RoundedRegion {
-    $path = [System.Drawing.Drawing2D.GraphicsPath]::new()
     $radius = 16
     $rw = $form.Width - 1
     $rh = $form.Height - 1
     $rect = [System.Drawing.Rectangle]::new(0, 0, $rw, $rh)
-    $path.AddArc($rect.X, $rect.Y, $radius, $radius, 180, 90)
-    $path.AddArc($rect.Right - $radius, $rect.Y, $radius, $radius, 270, 90)
-    $path.AddArc($rect.Right - $radius, $rect.Bottom - $radius, $radius, $radius, 0, 90)
-    $path.AddArc($rect.X, $rect.Bottom - $radius, $radius, $radius, 90, 90)
-    $path.CloseFigure()
-    $form.Region = [System.Drawing.Region]::new($path)
+    $form.Region = [System.Drawing.Region]::new((New-RoundedPath -Rect $rect -Radius $radius))
 }
 
 $appIcon = New-AppIcon -Size 48
@@ -225,78 +233,140 @@ $close.Add_Click({
 $form.Controls.Add($close)
 $close.BringToFront()
 
-$sysBox = [System.Windows.Forms.GroupBox]::new()
-$sysBox.Text = "System"
-$sysBox.Font = [System.Drawing.Font]::new("Segoe UI", 10, [System.Drawing.FontStyle]::Bold)
-$sysBox.ForeColor = [System.Drawing.Color]::FromArgb(190, 190, 200)
-$sysBox.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 42)
-$sysBox.Location = [System.Drawing.Point]::new(18, 140)
-$sysBox.Size = [System.Drawing.Size]::new(880, 170)
-$sysBox.TabStop = $false
-$form.Controls.Add($sysBox)
-
-$sysGrid = [System.Windows.Forms.TableLayoutPanel]::new()
-$sysGrid.ColumnCount = 4
-$sysGrid.RowCount = 5
-$sysGrid.Dock = [System.Windows.Forms.DockStyle]::Fill
-$sysGrid.Padding = [System.Windows.Forms.Padding]::new(14, 10, 14, 10)
-$sysGrid.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 42)
-$sysGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Absolute, 82))
-$sysGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Percent, 50))
-$sysGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Absolute, 82))
-$sysGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Percent, 50))
-for ($r = 0; $r -lt 5; $r++) {
-    $sysGrid.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 26))
-}
-$sysBox.Controls.Add($sysGrid)
-
 $info = Get-SysInfo
 
-function Add-Cell {
-    param($text, [int]$col, [int]$row, [System.Drawing.Color]$color = [System.Drawing.Color]::FromArgb(225, 225, 230), [bool]$bold = $false)
-    $lbl = [System.Windows.Forms.Label]::new()
-    $lbl.Text = $text
-    $lbl.AutoSize = $true
-    $lbl.Dock = [System.Windows.Forms.DockStyle]::Fill
-    $lbl.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
-    $lbl.ForeColor = $color
+$card = [System.Windows.Forms.Panel]::new()
+$card.Location = [System.Drawing.Point]::new(18, 142)
+$card.Size = [System.Drawing.Size]::new(880, 182)
+$card.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 43)
+$form.Controls.Add($card)
+
+$card.Add_Paint({
+    param($s, $e)
+    $g = $e.Graphics
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $rect = [System.Drawing.Rectangle]::new(1, 1, $s.Width - 3, $s.Height - 3)
+    $path = New-RoundedPath -Rect $rect -Radius 12
+    $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(68, 68, 76), 1)
+    $g.DrawPath($borderPen, $path)
+
+    $divX = [int]($s.Width / 2)
+    $divPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(56, 56, 62), 1)
+    $g.DrawLine($divPen, $divX, 46, $divX, $s.Height - 16)
+
+    $dotBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(96, 190, 140))
+    $g.FillEllipse($dotBrush, 18, 19, 8, 8)
+
+    $pillRect = [System.Drawing.Rectangle]::new($s.Width - 142, 13, 124, 22)
+    $pillPath = New-RoundedPath -Rect $pillRect -Radius 11
+    $pillFill = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(52, 52, 58))
+    $g.FillPath($pillFill, $pillPath)
+
+    $headerPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(58, 58, 64), 1)
+    $g.DrawLine($headerPen, 14, 42, $s.Width - 14, 42)
+
+    $divPen.Dispose()
+    $borderPen.Dispose()
+    $dotBrush.Dispose()
+    $pillFill.Dispose()
+    $headerPen.Dispose()
+    $path.Dispose()
+    $pillPath.Dispose()
+})
+
+$cardTitle = [System.Windows.Forms.Label]::new()
+$cardTitle.Text = "System"
+$cardTitle.Font = [System.Drawing.Font]::new("Segoe UI", 10.5, [System.Drawing.FontStyle]::Bold)
+$cardTitle.ForeColor = [System.Drawing.Color]::FromArgb(235, 235, 240)
+$cardTitle.AutoSize = $true
+$cardTitle.Location = [System.Drawing.Point]::new(32, 12)
+$cardTitle.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 43)
+$card.Add($cardTitle)
+
+$pillLbl = [System.Windows.Forms.Label]::new()
+$pillLbl.Text = "Fetched in $($info.Elapsed) s"
+$pillLbl.Font = [System.Drawing.Font]::new("Segoe UI", 8, [System.Drawing.FontStyle]::Regular)
+$pillLbl.ForeColor = [System.Drawing.Color]::FromArgb(165, 165, 175)
+$pillLbl.AutoSize = $false
+$pillLbl.TextAlign = [System.Drawing.ContentAlignment]::MiddleCenter
+$pillLbl.Size = [System.Drawing.Size]::new(124, 22)
+$pillLbl.Location = [System.Drawing.Point]::new(742, 13)
+$pillLbl.BackColor = [System.Drawing.Color]::FromArgb(52, 52, 58)
+$card.Add($pillLbl)
+
+$leftGrid = [System.Windows.Forms.TableLayoutPanel]::new()
+$leftGrid.ColumnCount = 2
+$leftGrid.RowCount = 5
+$leftGrid.Location = [System.Drawing.Point]::new(18, 54)
+$leftGrid.Size = [System.Drawing.Size]::new(418, 116)
+$leftGrid.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 43)
+[void]$leftGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Absolute, 74))
+[void]$leftGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Percent, 100))
+for ($r = 0; $r -lt 5; $r++) {
+    [void]$leftGrid.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 23))
+}
+$card.Add($leftGrid)
+
+$rightGrid = [System.Windows.Forms.TableLayoutPanel]::new()
+$rightGrid.ColumnCount = 2
+$rightGrid.RowCount = 5
+$rightGrid.Location = [System.Drawing.Point]::new(462, 54)
+$rightGrid.Size = [System.Drawing.Size]::new(400, 116)
+$rightGrid.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 43)
+[void]$rightGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Absolute, 82))
+[void]$rightGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Percent, 100))
+for ($r = 0; $r -lt 5; $r++) {
+    [void]$rightGrid.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 23))
+}
+$card.Add($rightGrid)
+
+function Add-Row {
+    param($grid, [int]$row, [string]$key, [string]$val, [System.Drawing.Color]$valColor = [System.Drawing.Color]::FromArgb(220, 220, 225), [bool]$bold = $false)
+    $k = [System.Windows.Forms.Label]::new()
+    $k.Text = $key
+    $k.Font = [System.Drawing.Font]::new("Segoe UI", 8.5, [System.Drawing.FontStyle]::Regular)
+    $k.ForeColor = [System.Drawing.Color]::FromArgb(135, 135, 145)
+    $k.Dock = [System.Windows.Forms.DockStyle]::Fill
+    $k.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
+    $k.BackColor = [System.Drawing.Color]::Transparent
+
+    $v = [System.Windows.Forms.Label]::new()
+    $v.Text = $val
     if ($bold) {
-        $lbl.Font = [System.Drawing.Font]::new("Segoe UI", 9, [System.Drawing.FontStyle]::Bold)
+        $v.Font = [System.Drawing.Font]::new("Segoe UI", 8.5, [System.Drawing.FontStyle]::Bold)
     } else {
-        $lbl.Font = [System.Drawing.Font]::new("Segoe UI", 9, [System.Drawing.FontStyle]::Regular)
+        $v.Font = [System.Drawing.Font]::new("Segoe UI", 8.5, [System.Drawing.FontStyle]::Regular)
     }
-    $sysGrid.Controls.Add($lbl, $col, $row)
+    $v.ForeColor = $valColor
+    $v.Dock = [System.Windows.Forms.DockStyle]::Fill
+    $v.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
+    $v.AutoEllipsis = $true
+    $v.BackColor = [System.Drawing.Color]::Transparent
+
+    $grid.Controls.Add($k, 0, $row)
+    $grid.Controls.Add($v, 1, $row)
 }
 
 $actColor = [System.Drawing.Color]::FromArgb(120, 215, 140)
 if ($info.Activation -ne "Activated") {
-    $actColor = [System.Drawing.Color]::FromArgb(220, 110, 110)
+    $actColor = [System.Drawing.Color]::FromArgb(230, 120, 120)
+}
+$secColor = [System.Drawing.Color]::FromArgb(220, 185, 110)
+if ($info.Security -notlike "*Legacy*") {
+    $secColor = [System.Drawing.Color]::FromArgb(195, 195, 205)
 }
 
-Add-Cell "OS" 0 0
-Add-Cell $info.OS 1 0
-Add-Cell "Computer" 2 0
-Add-Cell $info.Computer 3 0
+Add-Row $leftGrid 0 "OS" $info.OS
+Add-Row $leftGrid 1 "Version" $info.Version
+Add-Row $leftGrid 2 "CPU" $info.CPU
+Add-Row $leftGrid 3 "GPU" $info.GPU
+Add-Row $leftGrid 4 "Board" $info.Board
 
-Add-Cell "Version" 0 1
-Add-Cell $info.Version 1 1
-Add-Cell "Uptime" 2 1
-Add-Cell $info.Uptime 3 1
-
-Add-Cell "CPU" 0 2
-Add-Cell $info.CPU 1 2
-Add-Cell "Security" 2 2
-Add-Cell $info.Security 3 2
-
-Add-Cell "GPU" 0 3
-Add-Cell $info.GPU 1 3
-Add-Cell "Activation" 2 3
-Add-Cell $info.Activation 3 3 $actColor $true
-
-Add-Cell "Board" 0 4
-Add-Cell $info.Board 1 4
-Add-Cell "Fetched" 2 4
-Add-Cell ("in " + [Math]::Round(((Get-Date) - $info.LastBootUpTime).TotalSeconds, 1) + " s") 3 4 ([System.Drawing.Color]::FromArgb(140, 140, 150))
+Add-Row $rightGrid 0 "Computer" $info.Computer
+Add-Row $rightGrid 1 "Uptime" $info.Uptime ([System.Drawing.Color]::FromArgb(120, 215, 140))
+Add-Row $rightGrid 2 "Security" $info.Security $secColor
+Add-Row $rightGrid 3 "Activation" $info.Activation $actColor $true
+Add-Row $rightGrid 4 "Type" "Desktop System" ([System.Drawing.Color]::FromArgb(160, 160, 170))
 
 $drag = {
     param($sender, $e)
