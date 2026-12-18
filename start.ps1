@@ -110,7 +110,6 @@ function New-RoundedPath {
 $script:AnimTimer = $null
 $script:TargetOpacity = 1.0
 $script:CloseAction = "close"
-$script:SettleTimer = $null
 
 function Start-WindowFade {
     param([double]$Target)
@@ -123,12 +122,13 @@ function Start-WindowFade {
     $script:AnimTimer = [System.Windows.Forms.Timer]::new()
     $script:AnimTimer.Interval = 15
     $script:AnimTimer.Add_Tick({
+        param($s, $e)
         if (-not $script:AnimTimer) { return }
         $diff = $script:TargetOpacity - $form.Opacity
         if ([Math]::Abs($diff) -lt 0.08) {
             $form.Opacity = $script:TargetOpacity
-            $script:AnimTimer.Stop()
-            $script:AnimTimer.Dispose()
+            $s.Stop()
+            $s.Dispose()
             $script:AnimTimer = $null
             if ($script:TargetOpacity -le 0.01) {
                 if ($script:CloseAction -eq "min") {
@@ -390,17 +390,15 @@ $form.Add_Shown({
     [Win32_FF]::SetDarkTitleBar($form.Handle)
     [Win32_FF]::SetRoundedCorners($form.Handle)
     Set-RoundedRegion
-    $script:SettleTimer = [System.Windows.Forms.Timer]::new()
-    $script:SettleTimer.Interval = 50
-    $script:SettleTimer.Add_Tick({
-        if ($script:SettleTimer) {
-            Set-RoundedRegion
-            $script:SettleTimer.Stop()
-            $script:SettleTimer.Dispose()
-            $script:SettleTimer = $null
-        }
+    $settle = [System.Windows.Forms.Timer]::new()
+    $settle.Interval = 50
+    $settle.Add_Tick({
+        param($s, $e)
+        Set-RoundedRegion
+        $s.Stop()
+        $s.Dispose()
     })
-    $script:SettleTimer.Start()
+    $settle.Start()
     Start-WindowFade 1.0
 })
 
