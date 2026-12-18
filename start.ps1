@@ -96,16 +96,14 @@ $close.FlatAppearance.BorderSize = 0
 $close.Add_Click({ $form.Close() })
 $form.Controls.Add($close)
 
-$form.Add_MouseDown({
+$drag = {
     if ($_.Button -eq [System.Windows.Forms.MouseButtons]::Left) {
         [Win32]::DragWindow($form.Handle)
     }
-})
-$title.Add_MouseDown({
-    if ($_.Button -eq [System.Windows.Forms.MouseButtons]::Left) {
-        [Win32]::DragWindow($form.Handle)
-    }
-})
+}
+$form.Add_MouseDown($drag)
+$title.Add_MouseDown($drag)
+$status.Add_MouseDown($drag)
 
 $form.Add_Shown({
     $hwnd = $form.Handle
