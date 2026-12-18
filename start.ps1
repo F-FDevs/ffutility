@@ -84,11 +84,25 @@ function Start-WindowFade {
     $script:AnimTimer.Start()
 }
 
+function Set-RoundedRegion {
+    $path = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $radius = 16
+    $rw = $form.Width - 1
+    $rh = $form.Height - 1
+    $rect = [System.Drawing.Rectangle]::new(0, 0, $rw, $rh)
+    $path.AddArc($rect.X, $rect.Y, $radius, $radius, 180, 90)
+    $path.AddArc($rect.Right - $radius, $rect.Y, $radius, $radius, 270, 90)
+    $path.AddArc($rect.Right - $radius, $rect.Bottom - $radius, $radius, $radius, 0, 90)
+    $path.AddArc($rect.X, $rect.Bottom - $radius, $radius, $radius, 90, 90)
+    $path.CloseFigure()
+    $form.Region = [System.Drawing.Region]::new($path)
+}
+
 $appIcon = New-AppIcon -Size 48
 
 $form = [System.Windows.Forms.Form]::new()
 $form.Text = "MyTool"
-$form.Size = [System.Drawing.Size]::new(780, 520)
+$form.Size = [System.Drawing.Size]::new(920, 620)
 $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
 $form.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $form.ForeColor = [System.Drawing.Color]::White
@@ -138,7 +152,7 @@ $form.Controls.Add($btn)
 $min = [System.Windows.Forms.Button]::new()
 $min.Text = "—"
 $min.Size = [System.Drawing.Size]::new(30, 30)
-$min.Location = [System.Drawing.Point]::new(714, 10)
+$min.Location = [System.Drawing.Point]::new(854, 10)
 $min.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $min.ForeColor = [System.Drawing.Color]::FromArgb(160, 160, 165)
 $min.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
@@ -156,7 +170,7 @@ $min.BringToFront()
 $close = [System.Windows.Forms.Button]::new()
 $close.Text = "✕"
 $close.Size = [System.Drawing.Size]::new(30, 30)
-$close.Location = [System.Drawing.Point]::new(746, 10)
+$close.Location = [System.Drawing.Point]::new(886, 10)
 $close.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $close.ForeColor = [System.Drawing.Color]::FromArgb(160, 160, 165)
 $close.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
@@ -186,22 +200,21 @@ $status.Add_MouseDown($drag)
 $form.Add_Shown({
     [Win32_FF]::SetDarkTitleBar($form.Handle)
     [Win32_FF]::SetRoundedCorners($form.Handle)
-    $path = [System.Drawing.Drawing2D.GraphicsPath]::new()
-    $radius = 16
-    $rw = $form.Width - 1
-    $rh = $form.Height - 1
-    $rect = [System.Drawing.Rectangle]::new(0, 0, $rw, $rh)
-    $path.AddArc($rect.X, $rect.Y, $radius, $radius, 180, 90)
-    $path.AddArc($rect.Right - $radius, $rect.Y, $radius, $radius, 270, 90)
-    $path.AddArc($rect.Right - $radius, $rect.Bottom - $radius, $radius, $radius, 0, 90)
-    $path.AddArc($rect.X, $rect.Bottom - $radius, $radius, $radius, 90, 90)
-    $path.CloseFigure()
-    $form.Region = [System.Drawing.Region]::new($path)
+    Set-RoundedRegion
+    $settle = [System.Windows.Forms.Timer]::new()
+    $settle.Interval = 50
+    $settle.Add_Tick({
+        Set-RoundedRegion
+        $settle.Stop()
+        $settle.Dispose()
+    })
+    $settle.Start()
     Start-WindowFade 1.0
 })
 
 $form.Add_Resize({
     if ($form.WindowState -eq [System.Windows.Forms.FormWindowState]::Normal) {
+        Set-RoundedRegion
         $form.Opacity = 1
     }
 })
