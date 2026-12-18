@@ -155,7 +155,7 @@ function Set-RoundedRegion {
 $appIcon = New-AppIcon -Size 48
 
 $form = [System.Windows.Forms.Form]::new()
-$form.Text = "MyTool"
+$form.Text = "FFutil"
 $form.Size = [System.Drawing.Size]::new(920, 620)
 $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
 $form.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
@@ -167,41 +167,13 @@ $form.ShowInTaskbar = $true
 $form.Opacity = 0
 
 $title = [System.Windows.Forms.Label]::new()
-$title.Text = "MyTool"
+$title.Text = "FFutil"
 $title.Font = [System.Drawing.Font]::new("Segoe UI", 15, [System.Drawing.FontStyle]::Bold)
 $title.ForeColor = [System.Drawing.Color]::White
 $title.AutoSize = $true
 $title.Location = [System.Drawing.Point]::new(18, 14)
 $title.BackColor = [System.Drawing.Color]::Transparent
 $form.Controls.Add($title)
-
-$status = [System.Windows.Forms.Label]::new()
-$status.Text = "Ready."
-$status.ForeColor = [System.Drawing.Color]::FromArgb(150, 150, 155)
-$status.AutoSize = $true
-$status.Location = [System.Drawing.Point]::new(18, 52)
-$status.BackColor = [System.Drawing.Color]::Transparent
-$form.Controls.Add($status)
-
-$btn = [System.Windows.Forms.Button]::new()
-$btn.Text = "Run Something"
-$btn.Size = [System.Drawing.Size]::new(150, 34)
-$btn.Location = [System.Drawing.Point]::new(18, 88)
-$btn.BackColor = [System.Drawing.Color]::FromArgb(58, 58, 64)
-$btn.ForeColor = [System.Drawing.Color]::FromArgb(230, 230, 235)
-$btn.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-$btn.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(80, 80, 88)
-$btn.FlatAppearance.BorderSize = 1
-$btn.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(58, 58, 64)
-$btn.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(58, 58, 64)
-$btn.TabStop = $false
-$btn.Add_Click({
-    $status.Text = "Running..."
-    $form.Refresh()
-    Start-Sleep -Seconds 1
-    $status.Text = "Done at $(Get-Date -Format 'HH:mm:ss')"
-})
-$form.Controls.Add($btn)
 
 $min = [System.Windows.Forms.Button]::new()
 $min.Text = "—"
@@ -242,7 +214,7 @@ $close.BringToFront()
 $info = Get-SysInfo
 
 $card = [System.Windows.Forms.Panel]::new()
-$card.Location = [System.Drawing.Point]::new(18, 142)
+$card.Location = [System.Drawing.Point]::new(18, 72)
 $card.Size = [System.Drawing.Size]::new(880, 182)
 $card.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 43)
 $form.Controls.Add($card)
@@ -384,7 +356,6 @@ $drag = {
 
 $form.Add_MouseDown($drag)
 $title.Add_MouseDown($drag)
-$status.Add_MouseDown($drag)
 
 $form.Add_Shown({
     [Win32_FF]::SetDarkTitleBar($form.Handle)
