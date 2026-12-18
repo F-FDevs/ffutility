@@ -110,14 +110,20 @@ function New-RoundedPath {
 $script:AnimTimer = $null
 $script:TargetOpacity = 1.0
 $script:CloseAction = "close"
+$script:SettleTimer = $null
 
 function Start-WindowFade {
     param([double]$Target)
     $script:TargetOpacity = $Target
-    if ($script:AnimTimer) { $script:AnimTimer.Stop() }
+    if ($script:AnimTimer) {
+        $script:AnimTimer.Stop()
+        $script:AnimTimer.Dispose()
+        $script:AnimTimer = $null
+    }
     $script:AnimTimer = [System.Windows.Forms.Timer]::new()
     $script:AnimTimer.Interval = 15
     $script:AnimTimer.Add_Tick({
+        if (-not $script:AnimTimer) { return }
         $diff = $script:TargetOpacity - $form.Opacity
         if ([Math]::Abs($diff) -lt 0.08) {
             $form.Opacity = $script:TargetOpacity
@@ -281,7 +287,7 @@ $cardTitle.ForeColor = [System.Drawing.Color]::FromArgb(235, 235, 240)
 $cardTitle.AutoSize = $true
 $cardTitle.Location = [System.Drawing.Point]::new(32, 12)
 $cardTitle.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 43)
-$card.Add($cardTitle)
+$card.Controls.Add($cardTitle)
 
 $pillLbl = [System.Windows.Forms.Label]::new()
 $pillLbl.Text = "Fetched in $($info.Elapsed) s"
@@ -292,7 +298,7 @@ $pillLbl.TextAlign = [System.Drawing.ContentAlignment]::MiddleCenter
 $pillLbl.Size = [System.Drawing.Size]::new(124, 22)
 $pillLbl.Location = [System.Drawing.Point]::new(742, 13)
 $pillLbl.BackColor = [System.Drawing.Color]::FromArgb(52, 52, 58)
-$card.Add($pillLbl)
+$card.Controls.Add($pillLbl)
 
 $leftGrid = [System.Windows.Forms.TableLayoutPanel]::new()
 $leftGrid.ColumnCount = 2
@@ -305,7 +311,7 @@ $leftGrid.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 43)
 for ($r = 0; $r -lt 5; $r++) {
     [void]$leftGrid.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 23))
 }
-$card.Add($leftGrid)
+$card.Controls.Add($leftGrid)
 
 $rightGrid = [System.Windows.Forms.TableLayoutPanel]::new()
 $rightGrid.ColumnCount = 2
@@ -318,7 +324,7 @@ $rightGrid.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 43)
 for ($r = 0; $r -lt 5; $r++) {
     [void]$rightGrid.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 23))
 }
-$card.Add($rightGrid)
+$card.Controls.Add($rightGrid)
 
 function Add-Row {
     param($grid, [int]$row, [string]$key, [string]$val, [System.Drawing.Color]$valColor = [System.Drawing.Color]::FromArgb(220, 220, 225), [bool]$bold = $false)
@@ -384,14 +390,17 @@ $form.Add_Shown({
     [Win32_FF]::SetDarkTitleBar($form.Handle)
     [Win32_FF]::SetRoundedCorners($form.Handle)
     Set-RoundedRegion
-    $settle = [System.Windows.Forms.Timer]::new()
-    $settle.Interval = 50
-    $settle.Add_Tick({
-        Set-RoundedRegion
-        $settle.Stop()
-        $settle.Dispose()
+    $script:SettleTimer = [System.Windows.Forms.Timer]::new()
+    $script:SettleTimer.Interval = 50
+    $script:SettleTimer.Add_Tick({
+        if ($script:SettleTimer) {
+            Set-RoundedRegion
+            $script:SettleTimer.Stop()
+            $script:SettleTimer.Dispose()
+            $script:SettleTimer = $null
+        }
     })
-    $settle.Start()
+    $script:SettleTimer.Start()
     Start-WindowFade 1.0
 })
 
