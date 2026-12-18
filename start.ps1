@@ -88,7 +88,7 @@ $appIcon = New-AppIcon -Size 48
 
 $form = [System.Windows.Forms.Form]::new()
 $form.Text = "MyTool"
-$form.Size = [System.Drawing.Size]::new(560, 360)
+$form.Size = [System.Drawing.Size]::new(780, 520)
 $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
 $form.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $form.ForeColor = [System.Drawing.Color]::White
@@ -138,7 +138,7 @@ $form.Controls.Add($btn)
 $min = [System.Windows.Forms.Button]::new()
 $min.Text = "—"
 $min.Size = [System.Drawing.Size]::new(30, 30)
-$min.Location = [System.Drawing.Point]::new(494, 10)
+$min.Location = [System.Drawing.Point]::new(714, 10)
 $min.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $min.ForeColor = [System.Drawing.Color]::FromArgb(160, 160, 165)
 $min.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
@@ -156,7 +156,7 @@ $min.BringToFront()
 $close = [System.Windows.Forms.Button]::new()
 $close.Text = "✕"
 $close.Size = [System.Drawing.Size]::new(30, 30)
-$close.Location = [System.Drawing.Point]::new(526, 10)
+$close.Location = [System.Drawing.Point]::new(746, 10)
 $close.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $close.ForeColor = [System.Drawing.Color]::FromArgb(160, 160, 165)
 $close.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
