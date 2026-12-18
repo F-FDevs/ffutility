@@ -17,67 +17,80 @@ public class Win32_FF {
     public static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
 
     public static void SetDarkTitleBar(IntPtr hwnd) {
-        int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-        int useDark = 1;
-        DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));
+        int attr = 20;
+        int val = 1;
+        DwmSetWindowAttribute(hwnd, attr, ref val, sizeof(int));
     }
 
     public static void SetLightTitleBar(IntPtr hwnd) {
-        int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-        int useDark = 0;
-        DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));
+        int attr = 20;
+        int val = 0;
+        DwmSetWindowAttribute(hwnd, attr, ref val, sizeof(int));
     }
 
     public static void SetRoundedCorners(IntPtr hwnd) {
-        int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-        int DWMWCP_ROUND = 2;
-        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref DWMWCP_ROUND, sizeof(int));
+        int attr = 33;
+        int val = 2;
+        DwmSetWindowAttribute(hwnd, attr, ref val, sizeof(int));
     }
 }
 "@
     Add-Type -TypeDefinition $code
 }
 
-function New-RoundIcon {
-    param([string]$Type, [int]$Size = 64)
+function New-MonochromeIcon {
+    param([string]$Type, [int]$Size = 48)
     $bmp = New-Object System.Drawing.Bitmap($Size, $Size)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    $pad = 2
-    $w = $Size - 4
-    $h = $Size - 4
-    $rect = [System.Drawing.Rectangle]::new($pad, $pad, $w, $h)
-
-    if ($Type -eq "Dark") {
-        $c1 = [System.Drawing.Color]::FromArgb(30, 30, 38)
-        $c2 = [System.Drawing.Color]::FromArgb(55, 55, 70)
-    } else {
-        $c1 = [System.Drawing.Color]::FromArgb(250, 200, 60)
-        $c2 = [System.Drawing.Color]::FromArgb(255, 140, 40)
+    $fg = [System.Drawing.Color]::FromArgb(220, 220, 225)
+    if ($Type -eq "Sun") {
+        $fg = [System.Drawing.Color]::FromArgb(80, 80, 90)
     }
-    $bgBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new($rect, $c1, $c2, [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal)
-    $g.FillEllipse($bgBrush, $rect.X, $rect.Y, $rect.Width, $rect.Height)
 
-    if ($Type -eq "Dark") {
-        $moonBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(235, 235, 255))
-        $g.FillEllipse($moonBrush, 16, 14, 34, 34)
-        $cutBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(35, 35, 48))
-        $g.FillEllipse($cutBrush, 24, 10, 30, 30)
+    if ($Type -eq "Moon") {
+        $brush = New-Object System.Drawing.SolidBrush($fg)
+        $g.FillEllipse($brush, 12, 10, 24, 24)
+        $cut = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(45, 45, 48))
+        $g.FillEllipse($cut, 18, 8, 20, 20)
     } else {
-        $sunBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 250, 220))
-        $g.FillEllipse($sunBrush, 20, 20, 24, 24)
-        $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 250, 220), 3)
+        $brush = New-Object System.Drawing.SolidBrush($fg)
+        $g.FillEllipse($brush, 16, 16, 16, 16)
+        $pen = New-Object System.Drawing.Pen($fg, 2)
         for ($i = 0; $i -lt 8; $i++) {
             $ang = $i * [Math]::PI / 4
-            $x1 = 32 + [Math]::Cos($ang) * 16
-            $y1 = 32 + [Math]::Sin($ang) * 16
-            $x2 = 32 + [Math]::Cos($ang) * 22
-            $y2 = 32 + [Math]::Sin($ang) * 22
+            $x1 = 24 + [Math]::Cos($ang) * 12
+            $y1 = 24 + [Math]::Sin($ang) * 12
+            $x2 = 24 + [Math]::Cos($ang) * 16
+            $y2 = 24 + [Math]::Sin($ang) * 16
             $g.DrawLine($pen, [float]$x1, [float]$y1, [float]$x2, [float]$y2)
         }
     }
+
+    $g.Dispose()
+    $hIcon = $bmp.GetHicon()
+    $icon = [System.Drawing.Icon]::FromHandle($hIcon)
+    return $icon
+}
+
+function New-AppIcon {
+    param([string]$Type, [int]$Size = 48)
+    $bmp = New-Object System.Drawing.Bitmap($Size, $Size)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.Clear([System.Drawing.Color]::Transparent)
+
+    $bg = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(60, 60, 68))
+    $g.FillEllipse($bg, 4, 4, 40, 40)
+
+    $fg = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(230, 230, 235))
+    $font = New-Object System.Drawing.Font("Segoe UI", 20, [System.Drawing.FontStyle]::Bold)
+    $sf = New-Object System.Drawing.StringFormat
+    $sf.Alignment = [System.Drawing.StringAlignment]::Center
+    $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $g.DrawString("F", $font, $fg, [System.Drawing.RectangleF]::new(0, 0, 48, 48), $sf)
 
     $g.Dispose()
     return [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
@@ -135,45 +148,55 @@ function Start-ButtonAnim {
     $timer.Start()
 }
 
-$iconDark = New-RoundIcon -Type "Dark" -Size 64
-$iconLight = New-RoundIcon -Type "Light" -Size 64
+$iconDark = New-MonochromeIcon -Type "Moon" -Size 48
+$iconLight = New-MonochromeIcon -Type "Sun" -Size 48
+$appIcon = New-AppIcon -Type "Dark" -Size 48
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "MyTool"
-$form.Size = New-Object System.Drawing.Size(700, 450)
+$form.Size = New-Object System.Drawing.Size(560, 360)
 $form.StartPosition = "CenterScreen"
 $form.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $form.ForeColor = [System.Drawing.Color]::White
 $form.Font = New-Object System.Drawing.Font("Segoe UI", 10)
 $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
-$form.Icon = $iconDark
+$form.Icon = $appIcon
 $form.ShowInTaskbar = $true
 $form.Opacity = 0
 
 $title = New-Object System.Windows.Forms.Label
 $title.Text = "MyTool"
-$title.Font = New-Object System.Drawing.Font("Segoe UI", 16, [System.Drawing.FontStyle]::Bold)
+$title.Font = New-Object System.Drawing.Font("Segoe UI", 15, [System.Drawing.FontStyle]::Bold)
 $title.ForeColor = [System.Drawing.Color]::White
 $title.AutoSize = $true
-$title.Location = New-Object System.Drawing.Point(20, 15)
+$title.Location = New-Object System.Drawing.Point(18, 14)
 $title.BackColor = [System.Drawing.Color]::Transparent
 $form.Controls.Add($title)
 
 $status = New-Object System.Windows.Forms.Label
 $status.Text = "Ready."
-$status.ForeColor = [System.Drawing.Color]::LightGray
+$status.ForeColor = [System.Drawing.Color]::FromArgb(150, 150, 155)
 $status.AutoSize = $true
-$status.Location = New-Object System.Drawing.Point(20, 60)
+$status.Location = New-Object System.Drawing.Point(18, 52)
 $status.BackColor = [System.Drawing.Color]::Transparent
 $form.Controls.Add($status)
 
 $btn = New-Object System.Windows.Forms.Button
 $btn.Text = "Run Something"
-$btn.Size = New-Object System.Drawing.Size(160, 35)
-$btn.Location = New-Object System.Drawing.Point(20, 100)
-$btn.BackColor = [System.Drawing.Color]::FromArgb(60, 60, 65)
-$btn.ForeColor = [System.Drawing.Color]::White
+$btn.Size = New-Object System.Drawing.Size(150, 34)
+$btn.Location = New-Object System.Drawing.Point(18, 88)
+$btn.BackColor = [System.Drawing.Color]::FromArgb(58, 58, 64)
+$btn.ForeColor = [System.Drawing.Color]::FromArgb(230, 230, 235)
 $btn.FlatStyle = "Flat"
+$btn.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(80, 80, 88)
+$btn.FlatAppearance.BorderSize = 1
+$btn.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(58, 58, 64)
+$btn.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(58, 58, 64)
+$btn.TabStop = $false
+$btn.Add_MouseEnter({ if ($script:IsDark) { Start-ButtonAnim $btn ([System.Drawing.Color]::FromArgb(68, 68, 75)) } else { Start-ButtonAnim $btn ([System.Drawing.Color]::FromArgb(232, 232, 238)) } })
+$btn.Add_MouseLeave({ if ($script:IsDark) { Start-ButtonAnim $btn ([System.Drawing.Color]::FromArgb(58, 58, 64)) } else { Start-ButtonAnim $btn ([System.Drawing.Color]::FromArgb(220, 220, 228)) } })
+$btn.Add_MouseDown({ if ($script:IsDark) { Start-ButtonAnim $btn ([System.Drawing.Color]::FromArgb(52, 52, 58)) } else { Start-ButtonAnim $btn ([System.Drawing.Color]::FromArgb(210, 210, 218)) } })
+$btn.Add_MouseUp({ if ($script:IsDark) { Start-ButtonAnim $btn ([System.Drawing.Color]::FromArgb(68, 68, 75)) } else { Start-ButtonAnim $btn ([System.Drawing.Color]::FromArgb(232, 232, 238)) } })
 $btn.Add_Click({
     $status.Text = "Running..."
     $form.Refresh()
@@ -183,10 +206,10 @@ $btn.Add_Click({
 $form.Controls.Add($btn)
 
 $theme = New-Object System.Windows.Forms.Button
-$theme.Size = New-Object System.Drawing.Size(34, 34)
-$theme.Location = New-Object System.Drawing.Point(580, 10)
+$theme.Size = New-Object System.Drawing.Size(30, 30)
+$theme.Location = New-Object System.Drawing.Point(462, 10)
 $theme.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
-$theme.ForeColor = [System.Drawing.Color]::FromArgb(170, 170, 175)
+$theme.ForeColor = [System.Drawing.Color]::FromArgb(160, 160, 165)
 $theme.FlatStyle = "Flat"
 $theme.FlatAppearance.BorderSize = 0
 $theme.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
@@ -194,18 +217,16 @@ $theme.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(45, 
 $theme.TabStop = $false
 $theme.Image = $iconDark.ToBitmap()
 $theme.ImageAlign = [System.Drawing.ContentAlignment]::MiddleCenter
-$theme.Add_MouseEnter({ if ($script:IsDark) { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(68, 68, 74)) } else { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(225, 225, 233)) } })
+$theme.Add_MouseEnter({ if ($script:IsDark) { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(58, 58, 64)) } else { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(225, 225, 233)) } })
 $theme.Add_MouseLeave({ if ($script:IsDark) { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(45, 45, 48)) } else { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(240, 240, 245)) } })
-$theme.Add_MouseDown({ if ($script:IsDark) { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(58, 58, 63)) } else { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(215, 215, 225)) } })
-$theme.Add_MouseUp({ if ($script:IsDark) { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(68, 68, 74)) } else { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(225, 225, 233)) } })
+$theme.Add_MouseDown({ if ($script:IsDark) { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(52, 52, 58)) } else { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(215, 215, 225)) } })
+$theme.Add_MouseUp({ if ($script:IsDark) { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(58, 58, 64)) } else { Start-ButtonAnim $theme ([System.Drawing.Color]::FromArgb(225, 225, 233)) } })
 $theme.Add_Click({
     $script:IsDark = -not $script:IsDark
     if ($script:IsDark) {
-        $form.Icon = $iconDark
         $theme.Image = $iconDark.ToBitmap()
         [Win32_FF]::SetDarkTitleBar($form.Handle)
     } else {
-        $form.Icon = $iconLight
         $theme.Image = $iconLight.ToBitmap()
         [Win32_FF]::SetLightTitleBar($form.Handle)
     }
@@ -216,19 +237,19 @@ $theme.BringToFront()
 
 $min = New-Object System.Windows.Forms.Button
 $min.Text = "—"
-$min.Size = New-Object System.Drawing.Size(34, 34)
-$min.Location = New-Object System.Drawing.Point(618, 10)
+$min.Size = New-Object System.Drawing.Size(30, 30)
+$min.Location = New-Object System.Drawing.Point(494, 10)
 $min.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
-$min.ForeColor = [System.Drawing.Color]::FromArgb(170, 170, 175)
+$min.ForeColor = [System.Drawing.Color]::FromArgb(160, 160, 165)
 $min.FlatStyle = "Flat"
 $min.FlatAppearance.BorderSize = 0
 $min.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $min.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $min.TabStop = $false
-$min.Add_MouseEnter({ if ($script:IsDark) { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(68, 68, 74)) } else { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(225, 225, 233)) } })
+$min.Add_MouseEnter({ if ($script:IsDark) { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(58, 58, 64)) } else { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(225, 225, 233)) } })
 $min.Add_MouseLeave({ if ($script:IsDark) { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(45, 45, 48)) } else { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(240, 240, 245)) } })
-$min.Add_MouseDown({ if ($script:IsDark) { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(58, 58, 63)) } else { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(215, 215, 225)) } })
-$min.Add_MouseUp({ if ($script:IsDark) { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(68, 68, 74)) } else { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(225, 225, 233)) } })
+$min.Add_MouseDown({ if ($script:IsDark) { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(52, 52, 58)) } else { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(215, 215, 225)) } })
+$min.Add_MouseUp({ if ($script:IsDark) { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(58, 58, 64)) } else { Start-ButtonAnim $min ([System.Drawing.Color]::FromArgb(225, 225, 233)) } })
 $min.Add_Click({
     $script:CloseAction = "min"
     Start-WindowFade 0.0
@@ -238,19 +259,19 @@ $min.BringToFront()
 
 $close = New-Object System.Windows.Forms.Button
 $close.Text = "✕"
-$close.Size = New-Object System.Drawing.Size(34, 34)
-$close.Location = New-Object System.Drawing.Point(656, 10)
+$close.Size = New-Object System.Drawing.Size(30, 30)
+$close.Location = New-Object System.Drawing.Point(526, 10)
 $close.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
-$close.ForeColor = [System.Drawing.Color]::FromArgb(170, 170, 175)
+$close.ForeColor = [System.Drawing.Color]::FromArgb(160, 160, 165)
 $close.FlatStyle = "Flat"
 $close.FlatAppearance.BorderSize = 0
 $close.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $close.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
 $close.TabStop = $false
-$close.Add_MouseEnter({ if ($script:IsDark) { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(160, 45, 45)) } else { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(220, 60, 60)) } })
+$close.Add_MouseEnter({ if ($script:IsDark) { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(96, 46, 46)) } else { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(235, 190, 190)) } })
 $close.Add_MouseLeave({ if ($script:IsDark) { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(45, 45, 48)) } else { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(240, 240, 245)) } })
-$close.Add_MouseDown({ if ($script:IsDark) { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(130, 35, 35)) } else { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(180, 45, 45)) } })
-$close.Add_MouseUp({ if ($script:IsDark) { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(160, 45, 45)) } else { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(220, 60, 60)) } })
+$close.Add_MouseDown({ if ($script:IsDark) { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(80, 38, 38)) } else { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(220, 170, 170)) } })
+$close.Add_MouseUp({ if ($script:IsDark) { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(96, 46, 46)) } else { Start-ButtonAnim $close ([System.Drawing.Color]::FromArgb(235, 190, 190)) } })
 $close.Add_Click({
     $script:CloseAction = "close"
     Start-WindowFade 0.0
@@ -264,15 +285,16 @@ function Set-Theme {
         $form.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
         $form.ForeColor = [System.Drawing.Color]::White
         $title.ForeColor = [System.Drawing.Color]::White
-        $status.ForeColor = [System.Drawing.Color]::LightGray
-        $btn.BackColor = [System.Drawing.Color]::FromArgb(60, 60, 65)
-        $btn.ForeColor = [System.Drawing.Color]::White
+        $status.ForeColor = [System.Drawing.Color]::FromArgb(150, 150, 155)
+        $btn.BackColor = [System.Drawing.Color]::FromArgb(58, 58, 64)
+        $btn.ForeColor = [System.Drawing.Color]::FromArgb(230, 230, 235)
+        $btn.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(80, 80, 88)
         $min.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
-        $min.ForeColor = [System.Drawing.Color]::FromArgb(170, 170, 175)
+        $min.ForeColor = [System.Drawing.Color]::FromArgb(160, 160, 165)
         $close.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
-        $close.ForeColor = [System.Drawing.Color]::FromArgb(170, 170, 175)
+        $close.ForeColor = [System.Drawing.Color]::FromArgb(160, 160, 165)
         $theme.BackColor = [System.Drawing.Color]::FromArgb(45, 45, 48)
-        $theme.ForeColor = [System.Drawing.Color]::FromArgb(170, 170, 175)
+        $theme.ForeColor = [System.Drawing.Color]::FromArgb(160, 160, 165)
         [Win32_FF]::SetDarkTitleBar($hwnd)
     } else {
         $form.BackColor = [System.Drawing.Color]::FromArgb(240, 240, 245)
@@ -281,6 +303,7 @@ function Set-Theme {
         $status.ForeColor = [System.Drawing.Color]::FromArgb(90, 90, 95)
         $btn.BackColor = [System.Drawing.Color]::FromArgb(220, 220, 228)
         $btn.ForeColor = [System.Drawing.Color]::FromArgb(30, 30, 35)
+        $btn.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(190, 190, 200)
         $min.BackColor = [System.Drawing.Color]::FromArgb(240, 240, 245)
         $min.ForeColor = [System.Drawing.Color]::FromArgb(80, 80, 85)
         $close.BackColor = [System.Drawing.Color]::FromArgb(240, 240, 245)
@@ -313,7 +336,7 @@ $form.Add_Shown({
     [Win32_FF]::SetDarkTitleBar($form.Handle)
     [Win32_FF]::SetRoundedCorners($form.Handle)
     $path = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $radius = 20
+    $radius = 16
     $rw = $form.Width - 1
     $rh = $form.Height - 1
     $rect = [System.Drawing.Rectangle]::new(0, 0, $rw, $rh)
