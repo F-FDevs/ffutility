@@ -1,7 +1,8 @@
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
-$code = @"
+if (-not ([System.Management.Automation.PSTypeName]'Win32').Type) {
+    $code = @"
 using System;
 using System.Runtime.InteropServices;
 
@@ -26,14 +27,10 @@ public class Win32 {
         int DWMWCP_ROUND = 2;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref DWMWCP_ROUND, sizeof(int));
     }
-
-    public static void DragWindow(IntPtr hwnd) {
-        ReleaseCapture();
-        SendMessage(hwnd, 0xA1, 0x2, 0);
-    }
 }
 "@
-Add-Type -TypeDefinition $code
+    Add-Type -TypeDefinition $code
+}
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "MyTool"
