@@ -53,6 +53,46 @@ function New-AppIcon {
     return [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
 }
 
+function Get-SysInfo {
+    $os = Get-CimInstance Win32_OperatingSystem -Property Caption, Version, BuildNumber, LastBootUpTime
+    $cs = Get-CimInstance Win32_ComputerSystem -Property Name, UserName
+    $cpu = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors | Select-Object -First 1
+    $gpu = Get-CimInstance Win32_VideoController -Property Name | Select-Object -First 1
+    $bb = Get-CimInstance Win32_BaseBoard -Property Manufacturer, Product | Select-Object -First 1
+    $bios = Get-CimInstance Win32_BIOS -Property SMBIOSBIOSVersion | Select-Object -First 1
+
+    $up = (Get-Date) - $os.LastBootUpTime
+    $uptime = "{0}d {1}h {2}m" -f $up.Days, $up.Hours, $up.Minutes
+    $ver = "{0}, build {1}" -f $os.Version, $os.BuildNumber
+    $cpuText = "{0} ({1}C/{2}T)" -f $cpu.Name.Trim(), $cpu.NumberOfCores, $cpu.NumberOfLogicalProcessors
+    $boardText = "{0} {1}" -f $bb.Manufacturer, $bb.Product
+
+    $tpm = Get-CimInstance -Namespace "root\cimv2\security\microsofttpm" -ClassName Win32_Tpm -ErrorAction SilentlyContinue
+    $tpmText = if ($tpm) { "TPM " + $tpm.SpecVersion } else { "No TPM" }
+
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    $secText = "Legacy BIOS, $tpmText"
+
+    try {
+        $lic = Get-CimInstance SoftwareLicensingProduct -Filter "PartialProductKey IS NOT NULL AND Name LIKE 'Windows%'" -ErrorAction Stop | Select-Object -First 1
+        $act = if ($lic -and $lic.LicenseStatus -eq 1) { "Activated" } else { "Not Activated" }
+    } catch {
+        $act = "Unknown"
+    }
+
+    [PSCustomObject]@{
+        OS       = $os.Caption
+        Version  = $ver
+        CPU      = $cpuText
+        GPU      = $gpu.Name
+        Board    = $boardText
+        Computer = "$($cs.Name)\$($cs.UserName.Split('\')[-1])"
+        Uptime   = $uptime
+        Security = $secText
+        Activation = $act
+    }
+}
+
 $script:AnimTimer = $null
 $script:TargetOpacity = 1.0
 $script:CloseAction = "close"
@@ -184,6 +224,79 @@ $close.Add_Click({
 })
 $form.Controls.Add($close)
 $close.BringToFront()
+
+$sysBox = [System.Windows.Forms.GroupBox]::new()
+$sysBox.Text = "System"
+$sysBox.Font = [System.Drawing.Font]::new("Segoe UI", 10, [System.Drawing.FontStyle]::Bold)
+$sysBox.ForeColor = [System.Drawing.Color]::FromArgb(190, 190, 200)
+$sysBox.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 42)
+$sysBox.Location = [System.Drawing.Point]::new(18, 140)
+$sysBox.Size = [System.Drawing.Size]::new(880, 170)
+$sysBox.TabStop = $false
+$form.Controls.Add($sysBox)
+
+$sysGrid = [System.Windows.Forms.TableLayoutPanel]::new()
+$sysGrid.ColumnCount = 4
+$sysGrid.RowCount = 5
+$sysGrid.Dock = [System.Windows.Forms.DockStyle]::Fill
+$sysGrid.Padding = [System.Windows.Forms.Padding]::new(14, 10, 14, 10)
+$sysGrid.BackColor = [System.Drawing.Color]::FromArgb(38, 38, 42)
+$sysGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Absolute, 82))
+$sysGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Percent, 50))
+$sysGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Absolute, 82))
+$sysGrid.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Percent, 50))
+for ($r = 0; $r -lt 5; $r++) {
+    $sysGrid.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 26))
+}
+$sysBox.Controls.Add($sysGrid)
+
+$info = Get-SysInfo
+
+function Add-Cell {
+    param($text, [int]$col, [int]$row, [System.Drawing.Color]$color = [System.Drawing.Color]::FromArgb(225, 225, 230), [bool]$bold = $false)
+    $lbl = [System.Windows.Forms.Label]::new()
+    $lbl.Text = $text
+    $lbl.AutoSize = $true
+    $lbl.Dock = [System.Windows.Forms.DockStyle]::Fill
+    $lbl.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
+    $lbl.ForeColor = $color
+    if ($bold) {
+        $lbl.Font = [System.Drawing.Font]::new("Segoe UI", 9, [System.Drawing.FontStyle]::Bold)
+    } else {
+        $lbl.Font = [System.Drawing.Font]::new("Segoe UI", 9, [System.Drawing.FontStyle]::Regular)
+    }
+    $sysGrid.Controls.Add($lbl, $col, $row)
+}
+
+$actColor = [System.Drawing.Color]::FromArgb(120, 215, 140)
+if ($info.Activation -ne "Activated") {
+    $actColor = [System.Drawing.Color]::FromArgb(220, 110, 110)
+}
+
+Add-Cell "OS" 0 0
+Add-Cell $info.OS 1 0
+Add-Cell "Computer" 2 0
+Add-Cell $info.Computer 3 0
+
+Add-Cell "Version" 0 1
+Add-Cell $info.Version 1 1
+Add-Cell "Uptime" 2 1
+Add-Cell $info.Uptime 3 1
+
+Add-Cell "CPU" 0 2
+Add-Cell $info.CPU 1 2
+Add-Cell "Security" 2 2
+Add-Cell $info.Security 3 2
+
+Add-Cell "GPU" 0 3
+Add-Cell $info.GPU 1 3
+Add-Cell "Activation" 2 3
+Add-Cell $info.Activation 3 3 $actColor $true
+
+Add-Cell "Board" 0 4
+Add-Cell $info.Board 1 4
+Add-Cell "Fetched" 2 4
+Add-Cell ("in " + [Math]::Round(((Get-Date) - $info.LastBootUpTime).TotalSeconds, 1) + " s") 3 4 ([System.Drawing.Color]::FromArgb(140, 140, 150))
 
 $drag = {
     param($sender, $e)
